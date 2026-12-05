@@ -35,7 +35,11 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 		Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Ethernet Layer");
 		Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Source MAC: " + eth_layer->getSourceMac().toString());
 		Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Destination MAC: " + eth_layer->getDestMac().toString());
-		Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Ethernet Type: " + std::to_string(eth_layer->getEthHeader()->etherType));
+		Logger::GetInstance().Log(
+			LogLevel::LINK_LAYER_INFO,
+			"    Ethernet Type: " +
+			std::to_string(ntohs(eth_layer->getEthHeader()->etherType))
+		);
 	}
 
 	// VLAN: there can be stacked VLANs - iterate
@@ -56,7 +60,7 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    IPv4 Layer");
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Source IP: " + ip_layer->getSrcIPv4Address().toString());
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Destination IP: " + ip_layer->getDstIPv4Address().toString());
-		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    IP ID: " + std::to_string(ip_layer->getIPv4Header()->ipId));
+		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    IP ID: " + std::to_string(ntohs(ip_layer->getIPv4Header()->ipId)));
 	}
 
 	// IPv6
@@ -66,8 +70,8 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Source IPv6: " + ipv6_layer->getSrcIPv6Address().toString());
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Destination IPv6: " + ipv6_layer->getDstIPv6Address().toString());
 		// payloadLength is in network order - convert to host order without introducing new headers
-		uint16_t pl = ipv6_layer->getIPv6Header()->payloadLength;
-		uint16_t pl_host = static_cast<uint16_t>((pl >> 8) | (pl << 8));
+		uint16_t pl_host =
+			ntohs(ipv6_layer->getIPv6Header()->payloadLength);
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Payload Length: " + std::to_string(pl_host));
 		Logger::GetInstance().Log(LogLevel::NETWORK_LAYER_INFO, "    Next Header: " + std::to_string(ipv6_layer->getIPv6Header()->nextHeader));
 	}
@@ -81,37 +85,97 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 	}
 
 	pcpp::UdpLayer* udp_layer = packet.getLayerOfType<pcpp::UdpLayer>();
-	if(udp_layer != nullptr)
+	if (udp_layer != nullptr)
 	{
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    UDP Layer");
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Source Port: " + std::to_string(udp_layer->getUdpHeader()->portSrc));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Destination Port: " + std::to_string(udp_layer->getUdpHeader()->portDst));
-		// add here code to log UDP length and checksum
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Length: " + std::to_string(udp_layer->getUdpHeader()->length));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Checksum: " + std::to_string(udp_layer->getUdpHeader()->headerChecksum));
+		auto* hdr = udp_layer->getUdpHeader();
 
+		auto& logger = Logger::GetInstance();
 
-	
-	
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    UDP Layer");
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Source Port: " +
+			std::to_string(ntohs(hdr->portSrc)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Destination Port: " +
+			std::to_string(ntohs(hdr->portDst)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Length: " +
+			std::to_string(ntohs(hdr->length)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Checksum: " +
+			std::to_string(ntohs(hdr->headerChecksum)));
 	}
-	pcpp::TcpLayer* tcp_layer = packet.getLayerOfType<pcpp::TcpLayer>();
-	if(tcp_layer != nullptr)
-	{
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    TCP Layer");
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Source Port: " + std::to_string(tcp_layer->getTcpHeader()->portSrc));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Destination Port: " + std::to_string(tcp_layer->getTcpHeader()->portDst));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Acknowledgement Number: " + std::to_string(tcp_layer->getTcpHeader()->ackNumber));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Sequence Number: " + std::to_string(tcp_layer->getTcpHeader()->sequenceNumber));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Window Size: " + std::to_string(tcp_layer->getTcpHeader()->windowSize));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Urgent Pointer: " + std::to_string(tcp_layer->getTcpHeader()->urgentPointer));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Acknowledgement Flags: " + std::to_string(tcp_layer->getTcpHeader()->ackFlag));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Reset Flag: " + std::to_string(tcp_layer->getTcpHeader()->rstFlag));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Push Flag: " + std::to_string(tcp_layer->getTcpHeader()->pshFlag));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Syn Flag: " + std::to_string(tcp_layer->getTcpHeader()->synFlag));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Fin Flag: " + std::to_string(tcp_layer->getTcpHeader()->finFlag));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Checksum: " + std::to_string(tcp_layer->getTcpHeader()->headerChecksum));
-		Logger::GetInstance().Log(LogLevel::TRANSPORT_LAYER_INFO, "    Data Offset: " + std::to_string(tcp_layer->getTcpHeader()->dataOffset));
 
+	pcpp::TcpLayer* tcp_layer = packet.getLayerOfType<pcpp::TcpLayer>();
+
+	if (tcp_layer != nullptr)
+	{
+		auto* hdr = tcp_layer->getTcpHeader();
+		auto& logger = Logger::GetInstance();
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    TCP Layer");
+
+		// 16-bit fields
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Source Port: " +
+			std::to_string(ntohs(hdr->portSrc)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Destination Port: " +
+			std::to_string(ntohs(hdr->portDst)));
+
+		// 32-bit fields
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Acknowledgement Number: " +
+			std::to_string(ntohl(hdr->ackNumber)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Sequence Number: " +
+			std::to_string(ntohl(hdr->sequenceNumber)));
+
+		// 16-bit fields
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Window Size: " +
+			std::to_string(ntohs(hdr->windowSize)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Urgent Pointer: " +
+			std::to_string(ntohs(hdr->urgentPointer)));
+
+		// Individual flags: no byte swapping
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Acknowledgement Flags: " +
+			std::to_string(hdr->ackFlag));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Reset Flag: " +
+			std::to_string(hdr->rstFlag));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Push Flag: " +
+			std::to_string(hdr->pshFlag));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Syn Flag: " +
+			std::to_string(hdr->synFlag));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Fin Flag: " +
+			std::to_string(hdr->finFlag));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Checksum: " +
+			std::to_string(ntohs(hdr->headerChecksum)));
+
+		logger.Log(LogLevel::TRANSPORT_LAYER_INFO,
+			"    Data Offset: " +
+			std::to_string(hdr->dataOffset));
 	}
 
 	// MPLS
@@ -125,7 +189,7 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 	if (pppoes_layer != nullptr) {
 		Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    PPPoE Session Layer");
 		if (pppoes_layer->getPPPoEHeader()) {
-			Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Session ID: " + std::to_string(pppoes_layer->getPPPoEHeader()->sessionId));
+			Logger::GetInstance().Log(LogLevel::LINK_LAYER_INFO, "    Session ID: " + std::to_string(ntohs(pppoes_layer->getPPPoEHeader()->sessionId)));
 		}
 	}
 	pcpp::PPPoEDiscoveryLayer* pppoed_layer = packet.getLayerOfType<pcpp::PPPoEDiscoveryLayer>();
@@ -177,7 +241,7 @@ void PacketDissector::DissectPacket(const pcpp::Packet& packet) {
 		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    RTP Layer");
 		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    Sequence Number: " + std::to_string(rtp_layer->getSequenceNumber()));
 		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    Timestamp: " + std::to_string(rtp_layer->getTimestamp()));
-		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    Raw header timestamp: " + std::to_string(rtp_layer->getRtpHeader()->timestamp)); // ADD THIS
+		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    Raw header timestamp: " + std::to_string(ntohl(rtp_layer->getRtpHeader()->timestamp))); // ADD THIS
 		Logger::GetInstance().Log(LogLevel::APPLICATION_LAYER_INFO, "    SSRC: " + std::to_string(rtp_layer->getSSRC()));
 
 		RtpStreamCollector::GetInstance().CollectFrame(*rtp_layer);
